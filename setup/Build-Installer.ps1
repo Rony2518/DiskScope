@@ -46,6 +46,7 @@ $hash = Join-Path $stage 'app.sha256'
 $remover = Join-Path $stage 'remover.exe'
 $setup = Join-Path $phase 'DiskScope-Setup.exe'
 $source = Join-Path $PSScriptRoot 'Setup.cs'
+$window = Join-Path $PSScriptRoot 'SetupWindow.cs'
 $payload = Join-Path $portable 'DiskScope.exe'
 
 try {
@@ -59,15 +60,15 @@ try {
     } finally { $inputFile.Dispose() }
     (Get-FileHash -LiteralPath $payload -Algorithm SHA256).Hash | Set-Content -LiteralPath $hash -Encoding ascii
 
-    $flags = @('/nologo','/target:winexe','/platform:x64','/optimize+','/reference:System.Windows.Forms.dll',
+    $flags = @('/nologo','/target:winexe','/platform:x64','/optimize+','/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll',
         '/reference:Microsoft.CSharp.dll',("/win32manifest:" + (Join-Path $PSScriptRoot 'Application.manifest')),
         ("/win32icon:" + (Join-Path $root 'src/DiskScope/Assets/DiskScope.ico')))
-    & $compiler @flags '/define:UNINSTALLER' "/out:$remover" $source
+    & $compiler @flags '/define:UNINSTALLER' "/out:$remover" $source $window
     if ($LASTEXITCODE -ne 0) { throw 'Uninstaller compilation failed.' }
     $license = Join-Path $root 'LICENSE'
     $resources = @("/resource:$compressed,DiskScope.Payload","/resource:$hash,DiskScope.PayloadHash",
         "/resource:$remover,DiskScope.Remover","/resource:$license,DiskScope.License","/resource:$notices,DiskScope.Notices")
-    & $compiler @flags "/out:$setup" @resources $source
+    & $compiler @flags "/out:$setup" @resources $source $window
     if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed.' }
 
     $verification = Start-Process -FilePath $setup -ArgumentList '--verify' -Wait -PassThru -WindowStyle Hidden

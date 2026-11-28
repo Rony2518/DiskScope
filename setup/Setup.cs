@@ -10,12 +10,12 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("DiskScope Setup")]
 [assembly: AssemblyProduct("DiskScope")]
-[assembly: AssemblyVersion("1.0.3.0")]
-[assembly: AssemblyFileVersion("1.0.3.0")]
+[assembly: AssemblyVersion("1.0.4.0")]
+[assembly: AssemblyFileVersion("1.0.4.0")]
 
 internal static class Setup
 {
-    private const string Version = "1.0.3";
+    private const string Version = "1.0.4";
     private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\DiskScope";
     private const string AppName = "DiskScope.exe";
     private const string RemoverName = "Uninstall DiskScope.exe";
@@ -33,21 +33,24 @@ internal static class Setup
     private static int Main(string[] args)
     {
         bool verify = args.Length == 1 && args[0] == "--verify";
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
         try
         {
 #if UNINSTALLER
             if (args.Length == 2 && args[0] == "--finish-uninstall")
             {
-                FinishUninstall(int.Parse(args[1]));
-                return 0;
+                string temporary = Assembly.GetExecutingAssembly().Location;
+                string name = ValidateUninstallCopy(temporary);
+                try { return RunWindow(true, () => FinishUninstall(int.Parse(args[1])), null, true); }
+                finally { ScheduleUninstallCleanup(temporary, name); }
             }
-            if (MessageBox.Show("Uninstall DiskScope? Your saved scan and exported reports will be kept.",
-                "DiskScope", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
-                return 0;
-            CheckLocalPath(InstallDirectory);
-            CheckLocalPath(App);
-            CheckLocalPath(Remover);
-            CheckApplicationClosed();
+            using (var confirmation = new SetupWindow(true, Version, InstallDirectory, null, null, false))
+            {
+                Application.Run(confirmation);
+                if (!confirmation.Confirmed)
+                    return 0;
+            }
             StartUninstallCopy();
 #else
             if (verify)
@@ -55,22 +58,30 @@ internal static class Setup
                 VerifyPayload();
                 return 0;
             }
-            if (MessageBox.Show("Install DiskScope " + Version + " for your Windows account?\n\n" + InstallDirectory,
-                "DiskScope Setup", MessageBoxButtons.OKCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2)
-                != DialogResult.OK)
-                return 0;
-            Install();
-            if (MessageBox.Show("DiskScope is installed. Open it now?", "DiskScope Setup",
-                MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+            return RunWindow(false, Install, () =>
+            {
                 using (Process.Start(new ProcessStartInfo(App) { UseShellExecute = true })) { }
+            }, false);
 #endif
+#if UNINSTALLER
             return 0;
+#endif
         }
         catch (Exception exception)
         {
             if (!verify)
                 MessageBox.Show(exception.Message, "DiskScope Setup", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
+        }
+    }
+
+    private static int RunWindow(bool uninstall, Action operation, Action launch, bool startImmediately)
+    {
+        using (var window = new SetupWindow(uninstall, Version, InstallDirectory, operation, launch, startImmediately,
+            !uninstall && File.Exists(App)))
+        {
+            Application.Run(window);
+            return window.ExitCode;
         }
     }
 
@@ -124,9 +135,8 @@ internal static class Setup
         }
     }
 
-    private static void FinishUninstall(int originalPid)
+    private static string ValidateUninstallCopy(string temporary)
     {
-        string temporary = Assembly.GetExecutingAssembly().Location;
         string name = Path.GetFileNameWithoutExtension(temporary);
         Guid random;
         if (!name.StartsWith(TemporaryPrefix, StringComparison.Ordinal) ||
@@ -134,41 +144,43 @@ internal static class Setup
             !string.Equals(Path.GetDirectoryName(temporary), Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar),
                 StringComparison.OrdinalIgnoreCase))
             throw new IOException("Start uninstall from Windows Installed apps.");
+        return name;
+    }
+
+    private static void FinishUninstall(int originalPid)
+    {
         try
         {
-            try
-            {
-                using (var original = Process.GetProcessById(originalPid))
-                    if (!original.WaitForExit(5000))
-                        throw new IOException("Close the previous DiskScope uninstaller and try again.");
-            }
-            catch (ArgumentException) { } // The launching process already exited.
+            using (var original = Process.GetProcessById(originalPid))
+                if (!original.WaitForExit(5000))
+                    throw new IOException("Close the previous DiskScope uninstaller and try again.");
+        }
+        catch (ArgumentException) { } // The launching process already exited.
 
-            CheckApplicationClosed();
-            CheckLocalPath(App);
-            CheckLocalPath(Remover);
-            CheckLocalPath(StartMenu);
-            CheckLocalPath(LicensePath);
-            CheckLocalPath(NoticesPath);
-            File.Delete(App);
-            File.Delete(Remover);
-            File.Delete(StartMenu);
-            File.Delete(LicensePath);
-            File.Delete(NoticesPath);
-            if (Directory.Exists(InstallDirectory) && Directory.GetFileSystemEntries(InstallDirectory).Length == 0)
-                Directory.Delete(InstallDirectory);
-            Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false);
-            MessageBox.Show("DiskScope was uninstalled.", "DiskScope", MessageBoxButtons.OK, MessageBoxIcon.Information);
-        }
-        finally
-        {
-            // The process image is locked until exit. The command receives only the validated GUID filename.
-            string windows = Environment.GetFolderPath(Environment.SpecialFolder.System);
-            string arguments = "/d /q /c \"\"" + Path.Combine(windows, "ping.exe") +
-                "\" -n 3 127.0.0.1 >nul & del /q " + name + ".exe\"";
-            using (Process.Start(new ProcessStartInfo(Path.Combine(windows, "cmd.exe"), arguments)
-                { WorkingDirectory = Path.GetDirectoryName(temporary), UseShellExecute = false, CreateNoWindow = true })) { }
-        }
+        CheckApplicationClosed();
+        CheckLocalPath(App);
+        CheckLocalPath(Remover);
+        CheckLocalPath(StartMenu);
+        CheckLocalPath(LicensePath);
+        CheckLocalPath(NoticesPath);
+        File.Delete(App);
+        File.Delete(Remover);
+        File.Delete(StartMenu);
+        File.Delete(LicensePath);
+        File.Delete(NoticesPath);
+        if (Directory.Exists(InstallDirectory) && Directory.GetFileSystemEntries(InstallDirectory).Length == 0)
+            Directory.Delete(InstallDirectory);
+        Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false);
+    }
+
+    private static void ScheduleUninstallCleanup(string temporary, string name)
+    {
+        // The process image is locked until exit. The command receives only the validated GUID filename.
+        string windows = Environment.GetFolderPath(Environment.SpecialFolder.System);
+        string arguments = "/d /q /c \"\"" + Path.Combine(windows, "ping.exe") +
+            "\" -n 3 127.0.0.1 >nul & del /q " + name + ".exe\"";
+        using (Process.Start(new ProcessStartInfo(Path.Combine(windows, "cmd.exe"), arguments)
+            { WorkingDirectory = Path.GetDirectoryName(temporary), UseShellExecute = false, CreateNoWindow = true })) { }
     }
 #else
     private static void Install()
