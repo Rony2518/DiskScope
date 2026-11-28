@@ -10,12 +10,17 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("DiskScope Setup")]
 [assembly: AssemblyProduct("DiskScope")]
-[assembly: AssemblyVersion("1.0.4.0")]
-[assembly: AssemblyFileVersion("1.0.4.0")]
+[assembly: AssemblyVersion("1.0.5.0")]
+[assembly: AssemblyFileVersion("1.0.5.0")]
 
 internal static class Setup
 {
-    private const string Version = "1.0.4";
+#if FRAMEWORK_DEPENDENT
+    private const string DesktopRuntimePage = "https://dotnet.microsoft.com/download/dotnet/10.0";
+#else
+    private const string DesktopRuntimePage = null;
+#endif
+    private const string Version = "1.0.5";
     private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\DiskScope";
     private const string AppName = "DiskScope.exe";
     private const string RemoverName = "Uninstall DiskScope.exe";
@@ -78,7 +83,7 @@ internal static class Setup
     private static int RunWindow(bool uninstall, Action operation, Action launch, bool startImmediately)
     {
         using (var window = new SetupWindow(uninstall, Version, InstallDirectory, operation, launch, startImmediately,
-            !uninstall && File.Exists(App)))
+            !uninstall && File.Exists(App), DesktopRuntimePage))
         {
             Application.Run(window);
             return window.ExitCode;
@@ -185,6 +190,9 @@ internal static class Setup
 #else
     private static void Install()
     {
+#if FRAMEWORK_DEPENDENT
+        CheckDesktopRuntime();
+#endif
         CheckApplicationClosed();
         CheckLocalPath(App);
         CheckLocalPath(Remover);
@@ -219,6 +227,41 @@ internal static class Setup
             key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
         }
     }
+
+#if FRAMEWORK_DEPENDENT
+    private static void CheckDesktopRuntime()
+    {
+        string root = Environment.GetEnvironmentVariable("DOTNET_ROOT_X64");
+        if (string.IsNullOrEmpty(root))
+            root = Environment.GetEnvironmentVariable("DOTNET_ROOT");
+        if (string.IsNullOrEmpty(root))
+        {
+            using (var location = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\dotnet\Setup\InstalledVersions\x64"))
+                root = location == null ? null : location.GetValue("InstallLocation") as string;
+            if (string.IsNullOrEmpty(root))
+                root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet");
+        }
+        if (!File.Exists(Path.Combine(root, "dotnet.exe")) ||
+            !HasFramework(root, "Microsoft.WindowsDesktop.App", "PresentationFramework.dll") ||
+            !HasFramework(root, "Microsoft.NETCore.App", "hostpolicy.dll"))
+            throw new IOException("Install the Microsoft .NET 10 Desktop Runtime (x64) using the link below, then retry. The offline DiskScope installer also includes it.");
+    }
+
+    private static bool HasFramework(string root, string framework, string library)
+    {
+        string folder = Path.Combine(root, "shared", framework);
+        if (!Directory.Exists(folder))
+            return false;
+        foreach (string directory in Directory.EnumerateDirectories(folder))
+        {
+            System.Version version;
+            if (System.Version.TryParse(Path.GetFileName(directory), out version) && version.Major == 10 &&
+                File.Exists(Path.Combine(directory, library)))
+                return true;
+        }
+        return false;
+    }
+#endif
 
     private static void InstallResource(string name, string destination)
     {

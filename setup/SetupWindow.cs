@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.Threading;
 using System.Threading.Tasks;
@@ -31,13 +32,13 @@ internal sealed class SetupWindow : Form
     public bool Confirmed { get; private set; }
 
     internal SetupWindow(bool uninstall, string version, string directory, Action operation, Action launch,
-        bool startImmediately, bool update = false)
+        bool startImmediately, bool update = false, string runtimePage = null)
     {
         this.uninstall = uninstall;
         this.update = update;
         this.operation = operation;
         this.launch = launch;
-        Text = uninstall ? "Uninstall DiskScope" : "DiskScope Setup";
+        Text = uninstall ? "Uninstall DiskScope" : runtimePage == null ? "DiskScope Setup" : "DiskScope Setup Lite";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Font = new Font("Segoe UI", 10);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -104,7 +105,23 @@ internal sealed class SetupWindow : Form
         actions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 144));
         footer = Copy(uninstall ? "" : "Installs for this Windows account", 9, FontStyle.Regular, Muted);
         footer.TextAlign = ContentAlignment.MiddleLeft;
-        actions.Controls.Add(footer, 0, 0);
+        if (runtimePage == null)
+            actions.Controls.Add(footer, 0, 0);
+        else
+        {
+            var runtime = new LinkLabel
+            {
+                Text = "Get .NET 10 Desktop Runtime (x64)", Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft, LinkColor = Accent, ActiveLinkColor = Color.White,
+                VisitedLinkColor = Accent
+            };
+            runtime.LinkClicked += (sender, args) =>
+            {
+                try { using (Process.Start(new ProcessStartInfo(runtimePage) { UseShellExecute = true })) { } }
+                catch (Exception error) { detailText.Text = error.Message; }
+            };
+            actions.Controls.Add(runtime, 0, 0);
+        }
         secondary = CreateButton("&Cancel", false);
         secondary.Click += (sender, args) => Close();
         actions.Controls.Add(secondary, 1, 0);

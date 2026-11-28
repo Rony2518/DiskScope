@@ -1,24 +1,46 @@
 [CmdletBinding()]
-param([string]$OutputDirectory = 'artifacts/release')
+param([string]$OutputDirectory, [switch]$FrameworkDependent)
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath
+if (!$OutputDirectory) {
+    $OutputDirectory = if ($FrameworkDependent) { 'artifacts/release-lite' } else { 'artifacts/release' }
+}
 $phase = [IO.Path]::GetFullPath($OutputDirectory, $root)
 $portable = Join-Path $phase 'win-x64'
+$intermediates = Join-Path $phase '.build'
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 if (!(Test-Path -LiteralPath $compiler -PathType Leaf)) {
     throw 'The Windows .NET Framework x64 compiler is required to build the setup executable.'
 }
 
-$publishArguments = @('publish',(Join-Path $root 'src/DiskScope'),'-c','Release','-r','win-x64','--self-contained','true',
-    '-p:PublishSingleFile=true','-p:IncludeNativeLibrariesForSelfExtract=true','-p:DebugType=None','-o',$portable)
+$selfContained = if ($FrameworkDependent) { 'false' } else { 'true' }
+$publishArguments = @('publish',(Join-Path $root 'src/DiskScope'),'-c','Release','-r','win-x64','--self-contained',$selfContained,
+    '-p:PublishSingleFile=true','-p:IncludeNativeLibrariesForSelfExtract=true','-p:DebugType=None','-o',$portable,
+    '--artifacts-path',$intermediates)
 dotnet @publishArguments
 if ($LASTEXITCODE -ne 0) { throw 'DiskScope publish failed.' }
 
-$restore = Get-Content -LiteralPath (Join-Path $root 'src/DiskScope/obj/project.assets.json') -Raw | ConvertFrom-Json -AsHashtable
 $notices = Join-Path $phase 'THIRD-PARTY-NOTICES.txt'
 $noticeText = [Text.StringBuilder]::new()
-foreach ($packageId in @('microsoft.netcore.app.runtime.win-x64', 'microsoft.windowsdesktop.app.runtime.win-x64')) {
+$runtimePackages = if (!$FrameworkDependent) {
+    @('microsoft.netcore.app.runtime.win-x64', 'microsoft.windowsdesktop.app.runtime.win-x64')
+}
+if ($FrameworkDependent) {
+    [void]$noticeText.AppendLine('DiskScope Lite requires a separately installed Microsoft .NET 10 Desktop Runtime (x64).')
+    # Lite still contains the .NET SDK's native app host.
+    $dotnetRoot = Split-Path -Parent (Get-Command dotnet -CommandType Application).Source
+    foreach ($name in @('LICENSE.txt', 'ThirdPartyNotices.txt')) {
+        $path = Join-Path $dotnetRoot $name
+        [void]$noticeText.AppendLine($name)
+        [void]$noticeText.AppendLine((Get-Content -LiteralPath $path -Raw))
+    }
+}
+if ($runtimePackages) {
+    $restore = Get-Content -LiteralPath (Join-Path $intermediates 'obj/DiskScope/project.assets.json') -Raw |
+        ConvertFrom-Json -AsHashtable
+}
+foreach ($packageId in $runtimePackages) {
     # Self-contained framework packs are recorded as download dependencies by the SDK.
     $dependency = $restore.project.frameworks.Values.downloadDependencies |
         Where-Object { $_.name -eq $packageId } | Select-Object -First 1
@@ -44,7 +66,7 @@ $stage = [IO.Directory]::CreateTempSubdirectory('DiskScope-setup-').FullName
 $compressed = Join-Path $stage 'app.gz'
 $hash = Join-Path $stage 'app.sha256'
 $remover = Join-Path $stage 'remover.exe'
-$setup = Join-Path $phase 'DiskScope-Setup.exe'
+$setup = Join-Path $phase $(if ($FrameworkDependent) { 'DiskScope-Setup-Lite.exe' } else { 'DiskScope-Setup.exe' })
 $source = Join-Path $PSScriptRoot 'Setup.cs'
 $window = Join-Path $PSScriptRoot 'SetupWindow.cs'
 $payload = Join-Path $portable 'DiskScope.exe'
@@ -68,6 +90,7 @@ try {
     $license = Join-Path $root 'LICENSE'
     $resources = @("/resource:$compressed,DiskScope.Payload","/resource:$hash,DiskScope.PayloadHash",
         "/resource:$remover,DiskScope.Remover","/resource:$license,DiskScope.License","/resource:$notices,DiskScope.Notices")
+    if ($FrameworkDependent) { $flags += '/define:FRAMEWORK_DEPENDENT' }
     & $compiler @flags "/out:$setup" @resources $source $window
     if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed.' }
 

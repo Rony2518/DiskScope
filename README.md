@@ -24,6 +24,8 @@ To rebuild both release executables, run this from PowerShell 7 on Windows:
 
 The build script publishes the portable app and installer under the chosen output directory and verifies the embedded payload hash. It uses Windows' included .NET Framework compiler for the setup and uninstall programs. The installer is unsigned. [Windows .NET Framework requirements](https://learn.microsoft.com/dotnet/framework/install/)
 
+For a much smaller installer, run `./setup/Build-Installer.ps1 -FrameworkDependent`. This creates `artifacts/release-lite/DiskScope-Setup-Lite.exe` and a portable executable in `artifacts/release-lite/win-x64`. Both require the separately installed [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0). The standard installer includes the runtime for offline installation.
+
 ## Use
 
 1. Select a drive and choose **Scan drive**, or choose **Scan folder** and select a directory. The drive picker displays total, used, and free space.
