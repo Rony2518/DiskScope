@@ -4,7 +4,7 @@ DiskScope is a Windows disk-usage explorer. Scan a drive or folder, find the lar
 
 ## Download
 
-Get the installer or portable executable from [GitHub Releases](https://github.com/Rony2518/DiskScope/releases/latest). Both target Windows x64 and include the .NET 10 desktop runtime. The installer adds a Start menu shortcut and a Windows **Installed apps** entry. Close any running DiskScope window before updating.
+Get the installer or portable ZIP from [GitHub Releases](https://github.com/Rony2518/DiskScope/releases/latest). Both target Windows x64 and include the .NET 10 desktop runtime. The installer adds a Start menu shortcut and a Windows **Installed apps** entry. For portable use, extract the ZIP and run `DiskScope.exe`. Close any running DiskScope window before updating.
 
 ## Build from source
 
