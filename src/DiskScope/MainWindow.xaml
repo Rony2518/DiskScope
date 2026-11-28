@@ -1,0 +1,337 @@
+<Window x:Class="DiskScope.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:DiskScope"
+        Title="DiskScope" Width="1260" Height="890" MinWidth="960" MinHeight="680" ThemeMode="Dark"
+        Background="{DynamicResource WindowBrush}" Foreground="{DynamicResource TextBrush}" FontFamily="Segoe UI" FontSize="14">
+    <Window.Resources>
+        <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="DiskTheme.xaml"/>
+        </ResourceDictionary.MergedDictionaries>
+        <Style TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="ColumnHeader" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="{DynamicResource ControlBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Margin" Value="0,0,1,0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <EventSetter Event="Click" Handler="SortClick"/>
+        </Style>
+        <HierarchicalDataTemplate DataType="{x:Type local:TreeRow}" ItemsSource="{Binding Children}">
+            <Grid Height="30">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/><ColumnDefinition Width="120"/><ColumnDefinition Width="92"/>
+                    <ColumnDefinition Width="92"/><ColumnDefinition Width="88"/><ColumnDefinition Width="162"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Label}" Margin="{Binding NameIndent}" TextTrimming="CharacterEllipsis"
+                           ToolTip="{Binding Tooltip}" Foreground="{DynamicResource TextBrush}"/>
+                <TextBlock Grid.Column="1" Text="{Binding Size}" Margin="12,0,0,0"/>
+                <TextBlock Grid.Column="2" Text="{Binding ParentShare}" Margin="12,0,0,0"/>
+                <TextBlock Grid.Column="3" Text="{Binding DriveShare}" Margin="12,0,0,0"/>
+                <TextBlock Grid.Column="4" Text="{Binding Count}" Margin="12,0,0,0"/>
+                <TextBlock Grid.Column="5" Text="{Binding Modified}" Margin="12,0,0,0"/>
+            </Grid>
+        </HierarchicalDataTemplate>
+        <ItemsPanelTemplate x:Key="TreeItemsPanel">
+            <local:UsageTreePanel/>
+        </ItemsPanelTemplate>
+        <Style TargetType="TreeViewItem">
+            <Setter Property="ItemsPanel" Value="{StaticResource TreeItemsPanel}"/>
+            <Setter Property="IsExpanded" Value="{Binding Expanded, Mode=TwoWay}"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TreeViewItem">
+                        <StackPanel>
+                            <Border x:Name="RowBackground" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                                <Grid>
+                                    <ContentPresenter ContentSource="Header"/>
+                                    <ToggleButton x:Name="Expander" Width="18" Height="20" Cursor="Hand"
+                                                  HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                  Margin="{Binding ToggleIndent}" Focusable="False"
+                                                  IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}">
+                                        <ToggleButton.Template>
+                                            <ControlTemplate TargetType="ToggleButton">
+                                                <Border Background="Transparent">
+                                                    <TextBlock x:Name="Arrow" Text="&#x25B8;" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center"/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsChecked" Value="True">
+                                                        <Setter TargetName="Arrow" Property="Text" Value="&#x25BE;"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </ToggleButton.Template>
+                                    </ToggleButton>
+                                </Grid>
+                            </Border>
+                            <ItemsPresenter x:Name="ChildItems"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="False">
+                                <Setter TargetName="ChildItems" Property="Visibility" Value="Collapsed"/>
+                            </Trigger>
+                            <Trigger Property="HasItems" Value="False">
+                                <Setter TargetName="Expander" Property="Visibility" Value="Collapsed"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="RowBackground" Property="Background" Value="{DynamicResource SelectionBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        </ResourceDictionary>
+    </Window.Resources>
+    <Grid Margin="24,16" UseLayoutRounding="True">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/><RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+            <Border Background="{DynamicResource AccentBrush}" CornerRadius="8" Width="36" Height="36" Margin="0,0,12,0">
+                <TextBlock Text="&#x25C8;" Foreground="{DynamicResource WindowBrush}" FontSize="23" HorizontalAlignment="Center"/>
+            </Border>
+            <TextBlock Text="DiskScope" FontSize="28" FontWeight="SemiBold"/>
+        </StackPanel>
+        <DockPanel Grid.Row="1" Margin="0,0,0,12" LastChildFill="False">
+            <ComboBox x:Name="Drives" Width="455" Margin="0,0,8,0" AutomationProperties.Name="Drive and space"/>
+            <Button x:Name="ScanDrive" Content="_Scan drive" Click="ScanDriveClick" Background="{DynamicResource AccentBrush}"
+                    Foreground="{DynamicResource WindowBrush}" FontWeight="SemiBold"/>
+            <Button x:Name="ScanFolder" Content="Scan _folder…" Click="ScanFolderClick"/>
+            <Button x:Name="PauseScan" Content="_Pause" Click="PauseClick" IsEnabled="False"/>
+            <Button x:Name="CancelScan" Content="_Cancel" Click="CancelClick" IsEnabled="False"/>
+        </DockPanel>
+        <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}" Padding="14,8" CornerRadius="6" Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock x:Name="Status" Text="Select a drive or folder to start." FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+                <TextBlock x:Name="CurrentPath" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+                <ProgressBar x:Name="Activity" Height="3" Margin="0,8,0,0" Visibility="Collapsed"/>
+            </StackPanel>
+        </Border>
+        <DockPanel Grid.Row="3" Margin="0,0,0,9" LastChildFill="False">
+            <CheckBox x:Name="LogicalSize" Foreground="{DynamicResource TextBrush}" Content="Show _logical size"
+                      VerticalAlignment="Center" Margin="0,0,18,0" Checked="SizeModeChanged" Unchecked="SizeModeChanged"/>
+            <Button x:Name="ExportReport" Content="_Export report…" Click="ExportReportClick" IsEnabled="False"/>
+            <Button x:Name="ReopenScan" Content="_Reopen last scan" Click="ReopenScanClick" IsEnabled="False"/>
+            <Button x:Name="Elevate" DockPanel.Dock="Right" Content="Run as _administrator" Click="ElevateClick" Margin="0"/>
+            <ComboBox x:Name="ThemeChoice" DockPanel.Dock="Right" Width="107" Margin="0,0,8,0" SelectedIndex="0"
+                      AutomationProperties.Name="Theme" SelectionChanged="ThemeChanged">
+                <ComboBoxItem Content="Dark"/><ComboBoxItem Content="Light"/>
+            </ComboBox>
+        </DockPanel>
+        <TabControl x:Name="WorkspaceTabs" Grid.Row="4" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}">
+            <TabItem x:Name="TreeTab" Header="_Tree">
+                <Grid Margin="8,7">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="2*" MinHeight="105"/>
+                        <RowDefinition Height="9"/>
+                        <RowDefinition Height="2*" MinHeight="145"/>
+                    </Grid.RowDefinitions>
+                    <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="34"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <Grid Margin="0,0,17,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/><ColumnDefinition Width="120"/><ColumnDefinition Width="92"/>
+                            <ColumnDefinition Width="92"/><ColumnDefinition Width="88"/><ColumnDefinition Width="162"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Style="{StaticResource ColumnHeader}" Content="Name" Tag="Name"/>
+                        <Button Grid.Column="1" Style="{StaticResource ColumnHeader}" x:Name="SizeHeader" Content="Size on disk ↓" Tag="Size"/>
+                        <Button Grid.Column="2" Style="{StaticResource ColumnHeader}" Content="% Parent" Tag="Parent"/>
+                        <Button Grid.Column="3" Style="{StaticResource ColumnHeader}" Content="% Drive" Tag="Drive"/>
+                        <Button Grid.Column="4" Style="{StaticResource ColumnHeader}" Content="Files" Tag="Count"/>
+                        <Button Grid.Column="5" Style="{StaticResource ColumnHeader}" Content="Last modified" Tag="Modified"/>
+                    </Grid>
+                    <TreeView x:Name="Tree" Grid.Row="1" Background="{DynamicResource SurfaceBrush}" BorderThickness="0"
+                              ItemsPanel="{StaticResource TreeItemsPanel}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                              ScrollViewer.VerticalScrollBarVisibility="Visible" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                              SelectedItemChanged="TreeSelectionChanged" TreeViewItem.Expanded="TreeExpanded"
+                              MouseDoubleClick="TreeDoubleClick" KeyDown="TreeKeyDown" PreviewMouseRightButtonDown="SelectContextRow"
+                              ContextMenuOpening="TreeMenuOpening" AutomationProperties.Name="Disk usage tree">
+                        <TreeView.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="_Open in Explorer" Click="OpenExplorerClick"/>
+                                <MenuItem Header="_Copy path" Click="CopyPathClick"/>
+                                <MenuItem Header="_Properties" Click="PropertiesClick"/>
+                                <Separator/>
+                                <MenuItem x:Name="RefreshFolderMenu" Header="_Refresh this folder" Click="RefreshFolderClick"/>
+                                <Separator/>
+                                <MenuItem x:Name="RecycleMenu" Header="Move to Recycle _Bin…" Click="RecycleClick"/>
+                                <MenuItem x:Name="PermanentMenu" Header="Delete _permanently…" Click="PermanentClick"/>
+                            </ContextMenu>
+                        </TreeView.ContextMenu>
+                    </TreeView>
+                    </Grid>
+                    <GridSplitter Grid.Row="1" Height="4" HorizontalAlignment="Stretch" Background="{DynamicResource LineBrush}"
+                                  ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" AutomationProperties.Name="Resize tree and disk map"/>
+                    <Grid Grid.Row="2" Background="{DynamicResource WindowBrush}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="40"/><RowDefinition Height="*"/><RowDefinition Height="Auto" MinHeight="30"/>
+                        </Grid.RowDefinitions>
+                        <Grid Margin="8,0,8,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Disk map" FontWeight="SemiBold" FontSize="15" Margin="2,0,12,0"/>
+                            <ScrollViewer x:Name="BreadcrumbScroll" Grid.Column="1" VerticalScrollBarVisibility="Disabled"
+                                          HorizontalScrollBarVisibility="Hidden" VerticalAlignment="Center">
+                                <StackPanel x:Name="Breadcrumbs" Orientation="Horizontal"/>
+                            </ScrollViewer>
+                            <ComboBox x:Name="ChartMode" Grid.Column="2" Width="122" Height="30" Margin="10,0,0,0"
+                                      SelectedIndex="0" SelectionChanged="ChartModeChanged" AutomationProperties.Name="Chart view">
+                                <ComboBoxItem Content="Treemap"/>
+                                <ComboBoxItem Content="Top items"/>
+                            </ComboBox>
+                        </Grid>
+                        <Grid Grid.Row="1" Margin="8,0,8,0" ClipToBounds="True">
+                            <ListBox x:Name="Map" Background="Transparent" BorderThickness="0" Padding="0"
+                                     ScrollViewer.CanContentScroll="True" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                                     VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Scrollable disk usage treemap">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        <Setter Property="Focusable" Value="False"/>
+                                        <Setter Property="Padding" Value="0"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <local:TreemapPanel Height="220" ClipToBounds="True"
+                                                            DataContextChanged="TreemapBandChanged" Loaded="TreemapBandLoaded"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <ScrollViewer x:Name="BarsScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                                <StackPanel x:Name="Bars"/>
+                            </ScrollViewer>
+                            <TextBlock x:Name="MapMessage" Text="Scan a drive or folder to see its disk map."
+                                       Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" Panel.ZIndex="1"/>
+                        </Grid>
+                        <DockPanel Grid.Row="2" Margin="10,0,10,0">
+                            <TextBlock x:Name="MapSelection" DockPanel.Dock="Right" MaxWidth="275" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource AccentBrush}" FontSize="12" Margin="12,0,0,0"/>
+                            <WrapPanel x:Name="Legend" Orientation="Horizontal" VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </Grid>
+                </Grid>
+            </TabItem>
+            <TabItem Header="S_earch">
+                <Grid Margin="12,10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <WrapPanel Margin="0,0,0,10">
+                        <StackPanel Margin="0,0,12,5">
+                            <Label Content="_Name contains" Target="{Binding ElementName=SearchName}" Padding="0,0,0,4"/>
+                            <TextBox x:Name="SearchName" Width="202" AutomationProperties.Name="Name contains" TextChanged="SearchInputChanged"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,5">
+                            <Label Content="E_xtension" Target="{Binding ElementName=SearchExtension}" Padding="0,0,0,4"/>
+                            <TextBox x:Name="SearchExtension" Width="90" AutomationProperties.Name="File extension" TextChanged="SearchInputChanged"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,5">
+                            <Label Content="_Minimum size" Target="{Binding ElementName=SearchMinimum}" Padding="0,0,0,4"/>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBox x:Name="SearchMinimum" Width="70" AutomationProperties.Name="Minimum size" TextChanged="SearchInputChanged"/>
+                                <ComboBox x:Name="SearchUnit" Width="72" Margin="4,0,0,0" SelectedIndex="2" SelectionChanged="SearchUnitChanged"
+                                          AutomationProperties.Name="Minimum size unit">
+                                    <ComboBoxItem Content="B"/><ComboBoxItem Content="KiB"/><ComboBoxItem Content="MiB"/><ComboBoxItem Content="GiB"/>
+                                </ComboBox>
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,5">
+                            <Label Content="Modified _from" Target="{Binding ElementName=SearchSince}" Padding="0,0,0,4"/>
+                            <DatePicker x:Name="SearchSince" Width="132" AutomationProperties.Name="Modified from" SelectedDateChanged="SearchDateChanged"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,5">
+                            <Label Content="Modified t_hrough" Target="{Binding ElementName=SearchBefore}" Padding="0,0,0,4"/>
+                            <DatePicker x:Name="SearchBefore" Width="132" AutomationProperties.Name="Modified through" SelectedDateChanged="SearchDateChanged"/>
+                        </StackPanel>
+                        <Button Content="_Clear" VerticalAlignment="Bottom" Margin="0,0,0,5" Click="ClearSearchClick"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="SearchStatus" Grid.Row="1" Margin="0,0,0,8" Foreground="{DynamicResource MutedBrush}"
+                               Text="Scan a drive or folder to search its contents."/>
+                    <DataGrid x:Name="SearchGrid" Grid.Row="2" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False"
+                              CanUserSortColumns="False" EnableRowVirtualization="True" SelectionMode="Single"
+                              SelectionChanged="SearchSelectionChanged" MouseDoubleClick="AnalysisDoubleClick" KeyDown="AnalysisKeyDown"
+                              AutomationProperties.Name="Search results">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="1.2*"/>
+                            <DataGridTextColumn x:Name="SearchSizeColumn" Header="Size on disk" Binding="{Binding Size}" Width="112"/>
+                            <DataGridTextColumn Header="Files" Binding="{Binding Items}" Width="74"/>
+                            <DataGridTextColumn Header="Last modified" Binding="{Binding ModifiedText}" Width="146"/>
+                            <DataGridTextColumn Header="Full path" Binding="{Binding Path}" Width="2*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <DockPanel Grid.Row="3" Margin="0,8,0,0" LastChildFill="False">
+                        <Button x:Name="SearchReveal" Content="Show in _tree" IsEnabled="False" Click="RevealSearchClick"/>
+                        <Button x:Name="SearchNext" DockPanel.Dock="Right" Content="_Next" IsEnabled="False" Click="NextSearchPage"/>
+                        <Button x:Name="SearchPrevious" DockPanel.Dock="Right" Content="_Previous" IsEnabled="False" Click="PreviousSearchPage"/>
+                        <TextBlock x:Name="SearchPage" DockPanel.Dock="Right" Margin="0,0,12,0" Foreground="{DynamicResource MutedBrush}"/>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+            <TabItem Header="_Insights">
+                <Grid Margin="12,10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Margin="0,0,0,8" LastChildFill="False">
+                        <ComboBox x:Name="InsightMode" Width="235" SelectedIndex="0" SelectionChanged="InsightModeChanged"
+                                  AutomationProperties.Name="Storage insight">
+                            <ComboBoxItem Content="Largest files"/><ComboBoxItem Content="Largest folders"/>
+                            <ComboBoxItem Content="File types"/><ComboBoxItem Content="Older large files"/>
+                            <ComboBoxItem Content="Known space hogs"/><ComboBoxItem Content="Application folders"/>
+                            <ComboBoxItem Content="Duplicate files"/>
+                        </ComboBox>
+                        <StackPanel x:Name="DuplicateControls" Orientation="Horizontal" Margin="12,0,0,0" Visibility="Collapsed">
+                            <Label Content="_Minimum MiB" Target="{Binding ElementName=DuplicateMinimum}"/>
+                            <TextBox x:Name="DuplicateMinimum" Text="1" Width="70" Margin="4,0,8,0" AutomationProperties.Name="Duplicate minimum MiB"/>
+                            <Button x:Name="RunDuplicates" Content="_Find duplicates" Click="FindDuplicatesClick" IsEnabled="False"/>
+                            <Button x:Name="StopDuplicates" Content="S_top" Click="CancelDuplicatesClick" IsEnabled="False"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock x:Name="InsightStatus" Grid.Row="1" Margin="0,0,0,8" Foreground="{DynamicResource MutedBrush}"
+                               Text="Scan a drive or folder to see its storage insights."/>
+                    <DataGrid x:Name="InsightGrid" Grid.Row="2" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False"
+                              EnableRowVirtualization="True" SelectionMode="Single" SelectionChanged="InsightSelectionChanged"
+                              MouseDoubleClick="AnalysisDoubleClick" KeyDown="AnalysisKeyDown" AutomationProperties.Name="Storage insights results">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="1.1*"/>
+                            <DataGridTextColumn x:Name="InsightSizeColumn" Header="Size on disk" Binding="{Binding Size}" SortMemberPath="Bytes" Width="112"/>
+                            <DataGridTextColumn Header="Files" Binding="{Binding Items}" SortMemberPath="Count" Width="74"/>
+                            <DataGridTextColumn Header="Last modified" Binding="{Binding ModifiedText}" SortMemberPath="Modified" Width="146"/>
+                            <DataGridTextColumn Header="Details" Binding="{Binding Detail}" Width="1.2*"/>
+                            <DataGridTextColumn Header="Full path" Binding="{Binding Path}" Width="1.6*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <Button x:Name="InsightReveal" Grid.Row="3" HorizontalAlignment="Left" Content="Show in _tree"
+                            Margin="0,8,0,0" IsEnabled="False" Click="RevealInsightClick"/>
+                </Grid>
+            </TabItem>
+            <TabItem x:Name="SkippedTab" Header="_Skipped">
+                <DataGrid x:Name="SkippedGrid" IsReadOnly="True" AutoGenerateColumns="False"
+                          EnableRowVirtualization="True" CanUserAddRows="False">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Path" Binding="{Binding Path}" Width="2*"/>
+                        <DataGridTextColumn Header="Reason" Binding="{Binding Reason}" Width="*"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</Window>

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DiskScope.Scanner/DiskScope.Scanner.csproj" />
+    <Project Path="src/DiskScope/DiskScope.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DiskScope.Scanner.Tests/DiskScope.Scanner.Tests.csproj" />
+  </Folder>
+</Solution>
