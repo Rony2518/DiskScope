@@ -10,12 +10,12 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("DiskScope Setup")]
 [assembly: AssemblyProduct("DiskScope")]
-[assembly: AssemblyVersion("1.0.2.0")]
-[assembly: AssemblyFileVersion("1.0.2.0")]
+[assembly: AssemblyVersion("1.0.3.0")]
+[assembly: AssemblyFileVersion("1.0.3.0")]
 
 internal static class Setup
 {
-    private const string Version = "1.0.2";
+    private const string Version = "1.0.3";
     private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\DiskScope";
     private const string AppName = "DiskScope.exe";
     private const string RemoverName = "Uninstall DiskScope.exe";
@@ -199,7 +199,7 @@ internal static class Setup
             key.SetValue("DisplayName", "DiskScope");
             key.SetValue("DisplayVersion", Version);
             key.SetValue("Publisher", "DiskScope");
-            key.SetValue("DisplayIcon", App);
+            key.SetValue("DisplayIcon", "\"" + App + "\",0");
             key.SetValue("InstallLocation", InstallDirectory);
             key.SetValue("UninstallString", "\"" + Remover + "\"");
             key.SetValue("EstimatedSize", (int)(new FileInfo(App).Length / 1024), RegistryValueKind.DWord);
@@ -226,6 +226,7 @@ internal static class Setup
             shortcut = shell.CreateShortcut(StartMenu);
             dynamic link = shortcut;
             link.TargetPath = App;
+            link.IconLocation = App + ",0";
             link.WorkingDirectory = InstallDirectory;
             link.Description = "Explore disk usage";
             link.Save();

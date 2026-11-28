@@ -60,7 +60,8 @@ try {
     (Get-FileHash -LiteralPath $payload -Algorithm SHA256).Hash | Set-Content -LiteralPath $hash -Encoding ascii
 
     $flags = @('/nologo','/target:winexe','/platform:x64','/optimize+','/reference:System.Windows.Forms.dll',
-        '/reference:Microsoft.CSharp.dll',("/win32manifest:" + (Join-Path $PSScriptRoot 'Application.manifest')))
+        '/reference:Microsoft.CSharp.dll',("/win32manifest:" + (Join-Path $PSScriptRoot 'Application.manifest')),
+        ("/win32icon:" + (Join-Path $root 'src/DiskScope/Assets/DiskScope.ico')))
     & $compiler @flags '/define:UNINSTALLER' "/out:$remover" $source
     if ($LASTEXITCODE -ne 0) { throw 'Uninstaller compilation failed.' }
     $license = Join-Path $root 'LICENSE'
